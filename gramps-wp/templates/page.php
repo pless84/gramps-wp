@@ -18,7 +18,13 @@ if ( wp_is_block_theme() ) :
 <html <?php language_attributes(); ?>>
 <head>
 	<meta charset="<?php bloginfo( 'charset' ); ?>">
-	<?php wp_head(); ?>
+	<?php
+	// Block themes get their <title> from the block template, which these pages don't use.
+	if ( ! current_theme_supports( 'title-tag' ) ) {
+		echo '<title>' . wp_get_document_title() . '</title>' . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the title is escaped (see Router).
+	}
+	wp_head();
+	?>
 </head>
 <body <?php body_class( 'gramps-wp-page' ); ?>>
 	<?php wp_body_open(); ?>

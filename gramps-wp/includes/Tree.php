@@ -55,11 +55,21 @@ final class Tree {
 	 * would confirm a living person's first name to anyone who guesses it.
 	 */
 	public function search( string $query, int $page = 1, int $per_page = 25 ): SearchResult {
-		return $this->filter_result( $this->source->search( $query, $page, $per_page ), true );
+		return $this->filter_result( $this->source->search( $query, $page, $per_page ), static fn( Person $p ) => ! $p->masked );
 	}
 
+	/**
+	 * Gramps Web lists people under every surname they have, alternate names included.
+	 * Someone shown as "Living ..." stays off a page for a surname they aren't shown with,
+	 * so a living person's earlier or other surnames are not revealed.
+	 */
 	public function people_with_surname( string $surname, int $page = 1, int $per_page = 50 ): SearchResult {
-		return $this->filter_result( $this->source->people_with_surname( $surname, $page, $per_page ) );
+		$wanted = ' ' . mb_strtolower( trim( $surname ) ) . ' ';
+		return $this->filter_result(
+			$this->source->people_with_surname( $surname, $page, $per_page ),
+			// Whole words of the shown surname: "Andersen" and "Juul Andersen" both match "Juul Andersen".
+			static fn( Person $p ) => ! $p->masked || str_contains( ' ' . mb_strtolower( (string) preg_replace( '/\s+/u', ' ', trim( $p->surname ) ) ) . ' ', $wanted )
+		);
 	}
 
 	/**
@@ -182,12 +192,25 @@ final class Tree {
 		return $node;
 	}
 
-	private function filter_result( SearchResult $result, bool $drop_masked = false ): SearchResult {
+	/**
+	 * @param (callable(Person):bool)|null $keep Extra test for people the visitor may see.
+	 */
+	private function filter_result( SearchResult $result, ?callable $keep = null ): SearchResult {
+		// List entries only carry the person's own dates. Whoever would be masked on that basis is
+		// loaded in full (one request), so relatives' dates count as they do on the person's page.
+		$recheck = array();
+		foreach ( $result->people as $person ) {
+			if ( ! $person->complete && $this->privacy->person( $person )?->masked ) {
+				$recheck[] = $person->handle;
+			}
+		}
+		$full = $recheck ? $this->source->get_people_by_handle( $recheck ) : array();
+
 		$people  = array();
 		$dropped = 0;
 		foreach ( $result->people as $person ) {
-			$visible = $this->privacy->person( $person );
-			if ( $visible && ! ( $drop_masked && $visible->masked ) ) {
+			$visible = $this->privacy->person( $full[ $person->handle ] ?? $person );
+			if ( $visible && ( null === $keep || $keep( $visible ) ) ) {
 				$people[] = $visible;
 			} else {
 				++$dropped;

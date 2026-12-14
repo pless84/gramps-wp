@@ -125,7 +125,8 @@ final class Router {
 		}
 		add_filter(
 			'pre_get_document_title',
-			static fn() => $title . ' – ' . get_bloginfo( 'name' )
+			// WordPress prints a title from this filter without escaping it; names come from Gramps.
+			static fn() => esc_html( $title . ' – ' . get_bloginfo( 'name' ) )
 		);
 		wp_enqueue_style( 'gramps-wp' );
 

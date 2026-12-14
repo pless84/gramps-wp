@@ -65,7 +65,6 @@ class LocalSource implements DataSource {
 		$family = self::family_from_row( $row, $people );
 		$data   = self::data( $row );
 
-		$family->private  = ! empty( $row['private'] );
 		$family->complete = true;
 		$family->notes    = array_values( array_map( 'strval', (array) ( $data['notes'] ?? array() ) ) );
 		return $family;
@@ -260,14 +259,15 @@ class LocalSource implements DataSource {
 	 * @param array<string,Person> $people Summary people by handle.
 	 */
 	private static function family_from_row( array $row, array $people ): Family {
-		$data   = self::data( $row );
-		$family = new Family(
+		$data            = self::data( $row );
+		$family          = new Family(
 			(string) $row['handle'],
 			(string) $row['gramps_id'],
 			$people[ (string) $row['father'] ] ?? null,
 			$people[ (string) $row['mother'] ] ?? null,
 			(string) $row['relationship'],
 		);
+		$family->private = ! empty( $row['private'] );
 		foreach ( (array) ( $data['children'] ?? array() ) as $ch ) {
 			if ( isset( $people[ $ch ] ) ) {
 				$family->children[] = $people[ $ch ];
