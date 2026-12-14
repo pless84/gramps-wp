@@ -11,8 +11,8 @@
 defined( 'ABSPATH' ) || exit;
 
 if ( wp_is_block_theme() ) :
-	$gwp_header = do_blocks( '<!-- wp:template-part {"slug":"header","tagName":"header"} /-->' );
-	$gwp_footer = do_blocks( '<!-- wp:template-part {"slug":"footer","tagName":"footer"} /-->' );
+	$gwp_header = GrampsWP\Front\View::template_part( 'header' );
+	$gwp_footer = GrampsWP\Front\View::template_part( 'footer' );
 	?>
 <!DOCTYPE html>
 <html <?php language_attributes(); ?>>
