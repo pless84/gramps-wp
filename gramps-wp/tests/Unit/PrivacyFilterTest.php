@@ -153,4 +153,28 @@ final class PrivacyFilterTest extends TestCase {
 		$family->children[]    = $child;
 		$this->assertNull( $this->visitor()->family( $family )->children[0]->birth );
 	}
+
+	public function test_private_media_is_hidden_and_living_people_have_none(): void {
+		$dead        = $this->person( '1850-01-01', '1920-01-01' );
+		$dead->media = array( new \GrampsWP\Model\Media( 'm1' ), new \GrampsWP\Model\Media( 'm2', private: true ) );
+		$shown       = $this->visitor()->person( $dead );
+		$this->assertSame( array( 'm1' ), array_map( static fn( $m ) => $m->handle, $shown->media ) );
+
+		$living        = $this->person( '1990-01-01' );
+		$living->media = array( new \GrampsWP\Model\Media( 'm3' ) );
+		$this->assertSame( array(), $this->visitor()->person( $living )->media );
+		$this->assertCount( 1, ( new PrivacyFilter( true, false, 100, 2026 ) )->person( $living )->media );
+	}
+
+	public function test_media_records_who_may_see_it(): void {
+		$dead        = $this->person( '1850-01-01', '1920-01-01' );
+		$dead->media = array( new \GrampsWP\Model\Media( 'm1' ), new \GrampsWP\Model\Media( 'm2', private: true ) );
+		$editor      = new PrivacyFilter( true, true, 100, 2026 );
+		$this->assertSame( array( '', 'p' ), array_map( static fn( $m ) => $m->audience, $editor->person( $dead )->media ) );
+		$this->assertSame( '', $dead->media[0]->audience, 'The original media objects are not changed.' );
+
+		$living        = $this->person( '1990-01-01' );
+		$living->media = array( new \GrampsWP\Model\Media( 'm3' ), new \GrampsWP\Model\Media( 'm4', private: true ) );
+		$this->assertSame( array( 'l', 'lp' ), array_map( static fn( $m ) => $m->audience, $editor->person( $living )->media ) );
+	}
 }

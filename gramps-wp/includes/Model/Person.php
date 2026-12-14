@@ -41,6 +41,9 @@ final class Person {
 	/** One surname with no prefix or connector: the only kind the WordPress editor may change. */
 	public bool $simple_surname = true;
 
+	/** @var Media[] Photos and documents, in the order Gramps lists them (the first is the portrait). */
+	public array $media = array();
+
 	/** Set by the privacy filter: details removed because the person may be living. */
 	public bool $masked = false;
 

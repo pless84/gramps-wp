@@ -15,6 +15,7 @@ use GrampsWP\Api\ApiException;
 use GrampsWP\Api\Client;
 use GrampsWP\Model\Event;
 use GrampsWP\Model\Family;
+use GrampsWP\Model\Media;
 use GrampsWP\Model\Person;
 use GrampsWP\Model\SearchResult;
 
@@ -50,7 +51,7 @@ class WebApiSource implements EditableSource {
 				'/api/people/',
 				array(
 					'gramps_id' => $gramps_id,
-					'extend'    => 'note_list,event_ref_list',
+					'extend'    => 'note_list,event_ref_list,media_list',
 					'profile'   => 'all',
 				)
 			);
@@ -204,6 +205,45 @@ class WebApiSource implements EditableSource {
 	}
 
 	/**
+	 * Gramps Web path of one rendition of a media file. Variants:
+	 * "thumb" (300 px), "large" (1200 px), "file" (the original) and
+	 * "crop-L-T-R-B" (a 300 px thumbnail of that part, in percent).
+	 */
+	public static function media_path( string $handle, string $variant ): ?string {
+		$base = '/api/media/' . rawurlencode( $handle );
+		if ( 'thumb' === $variant ) {
+			return $base . '/thumbnail/300';
+		}
+		if ( 'large' === $variant ) {
+			return $base . '/thumbnail/1200';
+		}
+		if ( 'file' === $variant ) {
+			return $base . '/file';
+		}
+		if ( preg_match( '/^crop-(\d{1,3})-(\d{1,3})-(\d{1,3})-(\d{1,3})$/', $variant, $m ) ) {
+			[ , $l, $t, $r, $b ] = array_map( 'intval', $m );
+			if ( $r <= 100 && $b <= 100 && $l < $r && $t < $b ) {
+				return "{$base}/cropped/{$l}/{$t}/{$r}/{$b}/thumbnail/300";
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * One rendition of a media file, read with the reading account.
+	 *
+	 * @return array{0:string,1:string} [bytes, content type]
+	 * @throws ApiException
+	 */
+	public function media_file( string $handle, string $variant ): array {
+		$path = self::media_path( $handle, $variant );
+		if ( null === $path ) {
+			throw new ApiException( 'Unknown media variant.', 404 );
+		}
+		return $this->reader->fetch_file( $path );
+	}
+
+	/**
 	 * The Gramps Web role of the reading account: 0 Guest, 1 Member, 2 Contributor,
 	 * 3 Editor, 4 Owner, 5 Admin. From Member up, the account also sees private records.
 	 */
@@ -249,6 +289,7 @@ class WebApiSource implements EditableSource {
 				$person->{$field}->private = true;
 			}
 		}
+		$person->media           = self::media_from_object( $object );
 		$person->alternate_names = array_values( array_filter( array_map( 'strval', (array) ( $p['alternate_names_display'] ?? array() ) ) ) );
 		$person->notes           = self::notes_from_extended( $object );
 
@@ -277,6 +318,39 @@ class WebApiSource implements EditableSource {
 			}
 		}
 		return $person;
+	}
+
+	/**
+	 * The media an object refers to, from media_list and (with extend=media_list) extended.media.
+	 * A reference whose media object is missing (e.g. removed for this account) is left out.
+	 *
+	 * @param array<string,mixed> $object
+	 * @return Media[]
+	 */
+	private static function media_from_object( array $object ): array {
+		$objects = array();
+		foreach ( (array) ( $object['extended']['media'] ?? array() ) as $m ) {
+			if ( ! empty( $m['handle'] ) ) {
+				$objects[ (string) $m['handle'] ] = (array) $m;
+			}
+		}
+		$out = array();
+		foreach ( (array) ( $object['media_list'] ?? array() ) as $ref ) {
+			$m = $objects[ (string) ( $ref['ref'] ?? '' ) ] ?? null;
+			if ( null === $m ) {
+				continue;
+			}
+			$rect  = array_map( 'intval', (array) ( $ref['rect'] ?? array() ) );
+			$out[] = new Media(
+				(string) $m['handle'],
+				(string) ( $m['gramps_id'] ?? '' ),
+				(string) ( $m['mime'] ?? '' ),
+				(string) ( $m['desc'] ?? '' ),
+				4 === count( $rect ) ? $rect : array(),
+				! empty( $ref['private'] ) || ! empty( $m['private'] )
+			);
+		}
+		return $out;
 	}
 
 	/**

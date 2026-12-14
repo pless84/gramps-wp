@@ -348,4 +348,75 @@ final class WebApiSourceTest extends TestCase {
 			$this->assertStringContainsString( 'reading account', $e->admin_message() );
 		}
 	}
+
+	public function test_person_media_with_portrait_crop(): void {
+		$object                          = json_decode( self::fixture( 'api-person-I0044.json' ), true );
+		$object[0]['extended']['media']  = array(
+			array(
+				'handle'    => '238CGQ939HG18SS5MG',
+				'gramps_id' => 'O0010',
+				'mime'      => 'image/jpeg',
+				'desc'      => 'Expedition 1897',
+				'private'   => false,
+			),
+			array(
+				'handle'    => 'B1AUFQV7H8R9NR4SZM',
+				'gramps_id' => 'O0008',
+				'mime'      => 'image/jpeg',
+				'desc'      => 'Portrait',
+				'private'   => true,
+			),
+		);
+		$GLOBALS['gwp_test_http'][]      = self::ok( (string) json_encode( $object ) );
+		$p                               = $this->source()->get_person( 'I0044' );
+
+		$this->assertStringContainsString( 'media_list', $GLOBALS['gwp_test_requests'][0]['url'] );
+		$this->assertCount( 2, $p->media );
+		// In media_list order, matched by handle (not by position in extended.media).
+		$this->assertSame( 'O0008', $p->media[0]->gramps_id );
+		$this->assertTrue( $p->media[0]->private, 'The media object is private.' );
+		$this->assertFalse( $p->media[0]->is_cropped() );
+		$this->assertSame( 'O0010', $p->media[1]->gramps_id );
+		$this->assertSame( array( 51, 19, 59, 33 ), $p->media[1]->rect );
+		$this->assertTrue( $p->media[1]->is_cropped() );
+	}
+
+	public function test_media_paths(): void {
+		$this->assertSame( '/api/media/abc/thumbnail/300', WebApiSource::media_path( 'abc', 'thumb' ) );
+		$this->assertSame( '/api/media/abc/thumbnail/1200', WebApiSource::media_path( 'abc', 'large' ) );
+		$this->assertSame( '/api/media/abc/file', WebApiSource::media_path( 'abc', 'file' ) );
+		$this->assertSame( '/api/media/abc/cropped/51/19/59/33/thumbnail/300', WebApiSource::media_path( 'abc', 'crop-51-19-59-33' ) );
+		$this->assertNull( WebApiSource::media_path( 'abc', 'crop-60-19-59-33' ), 'Left must be left of right.' );
+		$this->assertNull( WebApiSource::media_path( 'abc', 'crop-0-0-100-101' ) );
+		$this->assertNull( WebApiSource::media_path( 'abc', 'original' ) );
+	}
+
+	public function test_media_file_is_fetched_as_bytes(): void {
+		$GLOBALS['gwp_test_http'][] = array(
+			'response' => array( 'code' => 200 ),
+			'body'     => "\xFF\xD8 jpeg bytes",
+			'headers'  => array( 'content-type' => 'image/JPEG; charset=binary' ),
+		);
+		[ $bytes, $type ] = $this->source()->media_file( 'abc', 'thumb' );
+		$this->assertSame( "\xFF\xD8 jpeg bytes", $bytes );
+		$this->assertSame( 'image/jpeg', $type );
+		$request = $GLOBALS['gwp_test_requests'][0];
+		$this->assertStringEndsWith( '/api/media/abc/thumbnail/300', $request['url'] );
+		$this->assertSame( '*/*', $request['headers']['Accept'] );
+		$this->assertSame( 'Bearer token', $request['headers']['Authorization'] );
+	}
+
+	public function test_missing_media_file_is_an_error(): void {
+		$GLOBALS['gwp_test_http'][] = array(
+			'response' => array( 'code' => 404 ),
+			'body'     => '{"error":{"message":"Media file not found"}}',
+			'headers'  => array(),
+		);
+		try {
+			$this->source()->media_file( 'abc', 'file' );
+			$this->fail( 'Expected an exception.' );
+		} catch ( \GrampsWP\Api\ApiException $e ) {
+			$this->assertSame( 404, $e->status );
+		}
+	}
 }

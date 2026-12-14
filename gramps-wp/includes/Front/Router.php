@@ -9,6 +9,7 @@
  *   /family-tree/search/?gq=garner    search
  *   /family-tree/surnames/            all surnames
  *   /family-tree/surname/Garner/      people with one surname
+ *   /family-tree/media/{handle}/thumb/?s=...  a media file (see MediaProxy)
  *
  * @package GrampsWP
  */
@@ -25,6 +26,10 @@ defined( 'ABSPATH' ) || exit;
 final class Router {
 
 	private const FLUSH_FLAG = 'gramps_wp_flush_rules';
+
+	/** Bump when the rules below change: WordPress keeps the old ones until they are flushed. */
+	private const RULES_VERSION        = 2;
+	private const RULES_VERSION_OPTION = 'gramps_wp_rules_version';
 
 	/** Set while a tree page is being served: [title, html, status]. */
 	private ?array $page = null;
@@ -46,6 +51,7 @@ final class Router {
 		add_rewrite_rule( "^{$base}/search/?$", 'index.php?gramps_view=search', 'top' );
 		add_rewrite_rule( "^{$base}/surnames/?$", 'index.php?gramps_view=surnames', 'top' );
 		add_rewrite_rule( "^{$base}/surname/([^/]+)/?$", 'index.php?gramps_view=surname&gramps_surname=$matches[1]', 'top' );
+		add_rewrite_rule( "^{$base}/media/([A-Za-z0-9]+)/([a-z0-9-]+)/?$", 'index.php?gramps_view=media&gramps_id=$matches[1]&gramps_variant=$matches[2]', 'top' );
 	}
 
 	/** Called after the base slug changes. */
@@ -53,9 +59,14 @@ final class Router {
 		update_option( self::FLUSH_FLAG, 1 );
 	}
 
+	/**
+	 * Flush after the base slug changed, or after an update that added rules (uploading
+	 * a new version of the plugin does not run its activation hook).
+	 */
 	public function maybe_flush(): void {
-		if ( get_option( self::FLUSH_FLAG ) ) {
+		if ( get_option( self::FLUSH_FLAG ) || (int) get_option( self::RULES_VERSION_OPTION ) !== self::RULES_VERSION ) {
 			delete_option( self::FLUSH_FLAG );
+			update_option( self::RULES_VERSION_OPTION, self::RULES_VERSION );
 			flush_rewrite_rules();
 		}
 	}
@@ -65,7 +76,7 @@ final class Router {
 	 * @return string[]
 	 */
 	public function query_vars( array $vars ): array {
-		return array_merge( $vars, array( 'gramps_view', 'gramps_id', 'gramps_surname' ) );
+		return array_merge( $vars, array( 'gramps_view', 'gramps_id', 'gramps_surname', 'gramps_variant' ) );
 	}
 
 	public static function base(): string {
@@ -102,6 +113,14 @@ final class Router {
 		$view = (string) get_query_var( 'gramps_view' );
 		if ( '' === $view ) {
 			return;
+		}
+		if ( 'media' === $view ) {
+			MediaProxy::serve(
+				(string) get_query_var( 'gramps_id' ),
+				(string) get_query_var( 'gramps_variant' ),
+				sanitize_text_field( wp_unslash( $_GET['a'] ?? '' ) ), // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- covered by the signature.
+				sanitize_text_field( wp_unslash( $_GET['s'] ?? '' ) ) // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- signed URL.
+			);
 		}
 		$tree = Plugin::instance()->tree();
 		try {

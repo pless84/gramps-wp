@@ -7,17 +7,28 @@
  */
 
 use GrampsWP\Front\Html;
+use GrampsWP\Front\MediaProxy;
 use GrampsWP\Front\Router;
 
 defined( 'ABSPATH' ) || exit;
 
 $gwp_parents  = $person->parent_family;
 $gwp_siblings = $gwp_parents ? array_filter( $gwp_parents->children, static fn( $c ) => $c->handle !== $person->handle ) : array();
+// Gramps treats the first image of a person as their portrait.
+$gwp_portrait = current( array_filter( $person->media, static fn( $m ) => $m->is_image() ) ) ?: null;
 ?>
 <div class="gwp gwp-person gwp-gender-<?php echo esc_attr( strtolower( $person->gender ) ); ?>">
 
 	<?php if ( $person->masked ) : ?>
 		<p class="gwp-notice"><?php esc_html_e( 'Details of people who may still be alive are not shown.', 'gramps-wp' ); ?></p>
+	<?php endif; ?>
+
+	<?php if ( $gwp_portrait ) : ?>
+		<figure class="gwp-portrait">
+			<a href="<?php echo esc_url( MediaProxy::url( $gwp_portrait, 'large' ) ); ?>">
+				<img src="<?php echo esc_url( MediaProxy::url( $gwp_portrait, MediaProxy::portrait_variant( $gwp_portrait ) ) ); ?>" alt="<?php echo esc_attr( $person->name() ); ?>">
+			</a>
+		</figure>
 	<?php endif; ?>
 
 	<dl class="gwp-vitals">
@@ -96,6 +107,11 @@ $gwp_siblings = $gwp_parents ? array_filter( $gwp_parents->children, static fn( 
 			<p class="gwp-family-link"><a href="<?php echo esc_url( Router::family_url( $gwp_family->gramps_id ) ); ?>"><?php esc_html_e( 'View family', 'gramps-wp' ); ?></a></p>
 		</section>
 	<?php endforeach; ?>
+
+	<?php if ( $person->media ) : ?>
+		<h2><?php esc_html_e( 'Photos and documents', 'gramps-wp' ); ?></h2>
+		<?php echo \GrampsWP\Front\View::render( 'partials/media', array( 'media' => $person->media ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+	<?php endif; ?>
 
 	<?php if ( $person->notes ) : ?>
 		<h2><?php esc_html_e( 'Notes', 'gramps-wp' ); ?></h2>

@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Gramps for WordPress
  * Description:       Show a Gramps family tree on your site, from a Gramps Web server or an imported Gramps XML / GEDCOM file.
- * Version:           0.1.2
+ * Version:           0.1.3
  * Requires at least: 6.4
  * Requires PHP:      8.1
  * License:           GPL-2.0-or-later
@@ -13,7 +13,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'GRAMPS_WP_VERSION', '0.1.2' );
+define( 'GRAMPS_WP_VERSION', '0.1.3' );
 define( 'GRAMPS_WP_FILE', __FILE__ );
 define( 'GRAMPS_WP_DIR', plugin_dir_path( __FILE__ ) );
 define( 'GRAMPS_WP_URL', plugin_dir_url( __FILE__ ) );

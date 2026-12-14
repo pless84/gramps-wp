@@ -18,7 +18,7 @@ defined( 'ABSPATH' ) || exit;
 
 class CachedSource implements DataSource {
 
-	private const GENERATION_OPTION = 'gramps_wp_cache_generation';
+	public const GENERATION_OPTION = 'gramps_wp_cache_generation';
 
 	/** @var array<string,mixed> Per-request memo, so one page doesn't read the same transient twice. */
 	private array $memo = array();
@@ -34,6 +34,7 @@ class CachedSource implements DataSource {
 
 	public static function flush(): void {
 		update_option( self::GENERATION_OPTION, (int) get_option( self::GENERATION_OPTION, 0 ) + 1, true );
+		\GrampsWP\Front\MediaProxy::purge();
 	}
 
 	public function get_person( string $gramps_id ): ?Person {

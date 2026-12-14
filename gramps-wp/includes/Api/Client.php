@@ -18,6 +18,9 @@ class Client {
 
 	private const ACCESS_TTL = 10 * MINUTE_IN_SECONDS; // Gramps Web access tokens last 15 minutes.
 
+	/** Largest media file passed on to visitors. */
+	public const MAX_FILE_BYTES = 20 * 1024 * 1024;
+
 	/** How often to retry a login that Gramps Web answered with 429 Too Many Requests. */
 	private const TOKEN_RETRIES = 3;
 
@@ -63,6 +66,43 @@ class Client {
 			$response = $this->send( $method, $path, $query, $body, $this->access_token() );
 		}
 		return $this->decode( $response );
+	}
+
+	/**
+	 * Download a file (a media rendition) instead of JSON.
+	 *
+	 * @return array{0:string,1:string} [bytes, content type]
+	 * @throws ApiException On a network error, a non-2xx answer or a file over MAX_FILE_BYTES.
+	 */
+	public function fetch_file( string $path ): array {
+		if ( ! $this->is_configured() ) {
+			throw new ApiException( __( 'The Gramps Web connection is not set up yet.', 'gramps-wp' ) );
+		}
+		$extra    = array(
+			'timeout'             => 30,
+			'headers'             => array( 'Accept' => '*/*' ),
+			'limit_response_size' => self::MAX_FILE_BYTES + 1,
+		);
+		$response = $this->send( 'GET', $path, null, null, $this->access_token(), $extra );
+		if ( 401 === wp_remote_retrieve_response_code( $response ) ) {
+			delete_transient( $this->access_transient );
+			$response = $this->send( 'GET', $path, null, null, $this->access_token(), $extra );
+		}
+		if ( is_wp_error( $response ) ) {
+			/* translators: %s: error message */
+			throw new ApiException( sprintf( __( 'Could not reach Gramps Web: %s', 'gramps-wp' ), $response->get_error_message() ) );
+		}
+		$status = (int) wp_remote_retrieve_response_code( $response );
+		$bytes  = (string) wp_remote_retrieve_body( $response );
+		if ( $status < 200 || $status >= 300 ) {
+			/* translators: %d: HTTP status code */
+			throw new ApiException( sprintf( __( 'Gramps Web answered %d.', 'gramps-wp' ), $status ), $status );
+		}
+		if ( strlen( $bytes ) > self::MAX_FILE_BYTES ) {
+			throw new ApiException( __( 'The media file is too large to pass on.', 'gramps-wp' ), 413 );
+		}
+		$type = strtolower( trim( explode( ';', (string) wp_remote_retrieve_header( $response, 'content-type' ) )[0] ) );
+		return array( $bytes, '' !== $type ? $type : 'application/octet-stream' );
 	}
 
 	/** Forget the stored tokens of every slot (after the connection settings change). */
@@ -163,7 +203,11 @@ class Client {
 	 * @param array<string,mixed>|null $query
 	 * @return array<string,mixed>|\WP_Error
 	 */
-	protected function send( string $method, string $path, ?array $query, mixed $body, ?string $token ): array|\WP_Error {
+	/**
+	 * @param array<string,mixed>|null $query
+	 * @param array<string,mixed>      $extra Extra arguments for wp_remote_request (they win).
+	 */
+	protected function send( string $method, string $path, ?array $query, mixed $body, ?string $token, array $extra = array() ): array|\WP_Error {
 		$url = $this->base_url . $path;
 		if ( $query ) {
 			$url = add_query_arg( array_map( 'rawurlencode', array_map( 'strval', $query ) ), $url );
@@ -182,6 +226,9 @@ class Client {
 			$args['headers']['Content-Type'] = 'application/json';
 			$args['body']                    = wp_json_encode( $body );
 		}
+		$args['headers'] = array_merge( $args['headers'], (array) ( $extra['headers'] ?? array() ) );
+		unset( $extra['headers'] );
+		$args = array_merge( $args, $extra );
 		return wp_remote_request( $url, $args );
 	}
 

@@ -45,3 +45,16 @@
 .gwp-gen { opacity: .6; font-size: .85em; }
 .gwp-spouse { padding-left: 1.4em; font-size: .95em; }
 .gwp-spouse-label { opacity: .7; }
+
+/* Portrait and media gallery */
+.gwp-portrait { float: right; margin: 0 0 1em 1.5em; max-width: 40%; }
+.gwp-portrait img { display: block; width: 180px; max-width: 100%; height: auto; border-radius: 4px; object-fit: cover; }
+.gwp-person > h2 { clear: both; }
+.gwp-media { list-style: none; margin: 0 0 1.5em; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 1em; }
+.gwp-media-item { margin: 0; }
+.gwp-media-item img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px; }
+.gwp-media-caption { display: block; font-size: .85em; margin-top: .3em; overflow-wrap: anywhere; }
+.gwp-media-file { display: block; padding: .8em; border: 1px solid currentColor; border-radius: 4px; overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+	.gwp-portrait { float: none; margin: 0 0 1em; max-width: none; }
+}
