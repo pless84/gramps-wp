@@ -1,0 +1,15 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 3,
+  "name": "gramps-wp/person",
+  "title": "Gramps person",
+  "category": "widgets",
+  "icon": "id",
+  "description": "A card with a person from the family tree.",
+  "keywords": ["genealogy", "family tree", "gramps"],
+  "textdomain": "gramps-wp",
+  "attributes": { "id": { "type": "string", "default": "" } },
+  "supports": { "html": false, "align": ["wide", "full"] },
+  "editorScript": "gramps-wp-blocks",
+  "style": "gramps-wp"
+}

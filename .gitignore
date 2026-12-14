@@ -1,0 +1,11 @@
+/gramps-wp/vendor/
+/gramps-wp/node_modules/
+/gramps-wp/build/
+/dev/.env
+.remember/
+.omc/
+*.zip
+.phpunit.result.cache
+
+# Added by ggshield
+.cache_ggshield

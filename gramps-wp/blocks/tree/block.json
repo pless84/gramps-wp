@@ -1,0 +1,19 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 3,
+  "name": "gramps-wp/tree",
+  "title": "Gramps family tree chart",
+  "category": "widgets",
+  "icon": "networking",
+  "description": "Ancestors or descendants of a person.",
+  "keywords": ["genealogy", "pedigree", "ancestors", "descendants", "gramps"],
+  "textdomain": "gramps-wp",
+  "attributes": {
+    "id": { "type": "string", "default": "" },
+    "type": { "type": "string", "enum": ["ancestors", "descendants"], "default": "ancestors" },
+    "generations": { "type": "number", "default": 4 }
+  },
+  "supports": { "html": false, "align": ["wide", "full"] },
+  "editorScript": "gramps-wp-blocks",
+  "style": "gramps-wp"
+}

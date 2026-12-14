@@ -1,0 +1,65 @@
+# Local development stack: WordPress + MariaDB + Gramps Web (example tree).
+# Usage: see dev/README.md
+name: gramps-wp-dev
+
+services:
+  grampsweb:
+    image: ghcr.io/gramps-project/grampsweb:latest
+    ports: ["5077:5000"]
+    environment:
+      GRAMPSWEB_TREE: "Example"
+      GRAMPSWEB_SECRET_KEY: "dev-only-not-secret-0123456789abcdef"
+      GRAMPSWEB_BASE_URL: "http://localhost:5077"
+      GRAMPSWEB_CORS_ORIGINS: "*"
+      # Same folder the Gramps CLI uses, so dev/grampsweb-init.sh can import into it.
+      GRAMPS_DATABASE_PATH: /root/gramps/grampsdb
+    volumes:
+      - gramps_db:/root/gramps/grampsdb
+      - gramps_users:/app/users
+      - gramps_index:/app/indexdir
+      - ./grampsweb-init.sh:/init.sh:ro
+
+  db:
+    image: mariadb:11
+    environment:
+      MARIADB_ROOT_PASSWORD: root
+      MARIADB_DATABASE: wordpress
+      MARIADB_USER: wp
+      MARIADB_PASSWORD: wp
+    volumes: [wp_db:/var/lib/mysql]
+
+  wordpress:
+    image: wordpress:php8.3-apache
+    depends_on: [db, grampsweb]
+    ports: ["8088:80"]
+    environment:
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_USER: wp
+      WORDPRESS_DB_PASSWORD: wp
+      WORDPRESS_DB_NAME: wordpress
+      WORDPRESS_DEBUG: "1"
+    volumes:
+      - wp_html:/var/www/html
+      - ../gramps-wp:/var/www/html/wp-content/plugins/gramps-wp
+      - ./php-uploads.ini:/usr/local/etc/php/conf.d/uploads.ini:ro
+
+  wpcli:
+    image: wordpress:cli-php8.3
+    profiles: [tools]
+    user: "33:33"
+    depends_on: [wordpress]
+    environment:
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_USER: wp
+      WORDPRESS_DB_PASSWORD: wp
+      WORDPRESS_DB_NAME: wordpress
+    volumes:
+      - wp_html:/var/www/html
+      - ../gramps-wp:/var/www/html/wp-content/plugins/gramps-wp
+
+volumes:
+  gramps_db:
+  gramps_users:
+  gramps_index:
+  wp_db:
+  wp_html:

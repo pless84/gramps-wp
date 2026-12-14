@@ -1,0 +1,47 @@
+/* Gramps for WordPress – front end. Uses the theme's fonts and colours; only layout here. */
+.gwp { --gwp-line: color-mix(in srgb, currentColor 25%, transparent); --gwp-soft: color-mix(in srgb, currentColor 6%, transparent); --gwp-m: #3b6ea8; --gwp-f: #a8455e; --gwp-u: #777; }
+.gwp-vitals { display: grid; grid-template-columns: max-content 1fr; gap: .35em 1.2em; margin: 0 0 1.5em; }
+.gwp-vitals dt { font-weight: 600; }
+.gwp-vitals dd { margin: 0; }
+.gwp-notice { padding: .6em .9em; border-left: 3px solid var(--gwp-line); background: var(--gwp-soft); }
+.gwp-years, .gwp-count { opacity: .7; font-size: .9em; }
+.gwp-relatives, .gwp-people-list, .gwp-surname-list { list-style: none; padding: 0; margin: 0 0 1em; }
+.gwp-relatives li, .gwp-people-list li { padding: .2em 0; }
+.gwp-surname-list { columns: 14em; }
+.gwp-letters a { display: inline-block; min-width: 1.6em; text-align: center; }
+.gwp-events { width: 100%; border-collapse: collapse; margin-bottom: 1.5em; }
+.gwp-events th, .gwp-events td { text-align: left; padding: .35em .6em; border-bottom: 1px solid var(--gwp-line); vertical-align: top; }
+.gwp-note { padding: .2em 0 .2em 1em; border-left: 3px solid var(--gwp-line); margin-bottom: 1em; }
+.gwp-search-form { display: flex; flex-wrap: wrap; gap: .5em; align-items: center; margin-bottom: 1.5em; }
+.gwp-search-form input[type="search"] { flex: 1 1 14em; }
+.gwp-pager { display: flex; gap: 1em; margin: 1em 0; }
+.gwp-card { border: 1px solid var(--gwp-line); border-left-width: 4px; padding: .6em 1em; margin: 1em 0; }
+.gwp-card p { margin: .2em 0; }
+.gwp-card-name { font-weight: 600; font-size: 1.1em; }
+.gwp-label { opacity: .75; }
+.gwp-card.gwp-gender-m, .gwp-box.gwp-gender-m { border-left-color: var(--gwp-m); }
+.gwp-card.gwp-gender-f, .gwp-box.gwp-gender-f { border-left-color: var(--gwp-f); }
+.gwp-card.gwp-gender-u, .gwp-box.gwp-gender-u { border-left-color: var(--gwp-u); }
+
+/* Pedigree: nested lists drawn left-to-right with connector lines. */
+.gwp-pedigree { overflow-x: auto; padding: .5em 0 1em; }
+.gwp-pedigree ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; justify-content: center; }
+.gwp-pedigree li { display: flex; align-items: center; position: relative; padding: .25em 0 .25em 1.5em; }
+.gwp-pedigree > ul > li { padding-left: 0; }
+.gwp-pedigree li > ul { margin-left: 0; }
+.gwp-pedigree li li::before { content: ""; position: absolute; left: 0; width: 1.5em; top: 50%; border-top: 1px solid var(--gwp-line); }
+.gwp-pedigree li li::after { content: ""; position: absolute; left: 0; border-left: 1px solid var(--gwp-line); }
+.gwp-pedigree li li:first-child::after { top: 50%; bottom: 0; }
+.gwp-pedigree li li:last-child::after { top: 0; bottom: 50%; }
+.gwp-pedigree li li:only-child::after { display: none; }
+.gwp-box { min-width: 11em; max-width: 16em; padding: .35em .6em; border: 1px solid var(--gwp-line); border-left-width: 4px; background: var(--gwp-soft); font-size: .9em; line-height: 1.3; margin-right: 0; }
+.gwp-box-empty { opacity: .5; border-style: dashed; }
+.gwp-box .gwp-years { display: block; }
+
+/* Descendants: indented tree. */
+.gwp-descendants ul { list-style: none; padding-left: 1.4em; margin: 0; border-left: 1px solid var(--gwp-line); }
+.gwp-descendants > ul { border-left: 0; padding-left: 0; }
+.gwp-descendants li { padding: .2em 0; }
+.gwp-gen { opacity: .6; font-size: .85em; }
+.gwp-spouse { padding-left: 1.4em; font-size: .95em; }
+.gwp-spouse-label { opacity: .7; }

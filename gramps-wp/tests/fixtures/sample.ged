@@ -1,0 +1,79 @@
+﻿0 HEAD
+1 SOUR GrampsWPTest
+1 GEDC
+2 VERS 5.5.1
+2 FORM LINEAGE-LINKED
+1 CHAR UTF-8
+0 @I1@ INDI
+1 NAME John /Smith/ Sr
+1 SEX M
+1 BIRT
+2 DATE 12 MAR 1850
+2 PLAC Springfield, Sangamon, IL, USA
+1 DEAT
+2 DATE ABT 1920
+1 FAMS @F1@
+0 @I2@ INDI
+1 NAME Mary /Jones/
+1 SEX F
+1 BIRT
+2 DATE BET 1850 AND 1855
+1 FAMS @F1@
+1 NOTE @N1@
+0 @I3@ INDI
+1 NAME William Henry /Smith/
+1 SEX M
+1 BIRT
+2 DATE JUN 1878
+2 PLAC Springfield, Sangamon, IL, USA
+1 OCCU Farmer
+1 FAMC @F1@
+1 FAMS @F2@
+1 NOTE William farmed the family land for forty ye
+2 CONC ars.
+2 CONT He also kept bees.
+0 @I4@ INDI
+1 NAME Anna /Smith/
+1 SEX F
+1 BIRT
+2 DATE EST 1880
+1 DEAT
+2 DATE BEF 1950
+1 FAMC @F1@
+0 @I5@ INDI
+1 NAME Clara /Brown/
+1 SEX F
+1 RESN confidential
+1 BIRT
+2 DATE 3 FEB 1882
+1 FAMS @F2@
+0 @I6@ INDI
+1 NAME Robert /Smith/ Jr
+1 NAME Bob /Smith/
+1 SEX M
+1 CHR
+2 DATE 5 JAN 1905
+2 PLAC Boston, Suffolk, MA, USA
+1 EVEN
+2 TYPE Military Service
+2 DATE FROM 1925 TO 1929
+1 FAMC @F2@
+0 @F1@ FAM
+1 HUSB @I1@
+1 WIFE @I2@
+1 CHIL @I3@
+1 CHIL @I4@
+1 MARR
+2 DATE 1 JUN 1875
+2 PLAC Springfield, Sangamon, IL, USA
+0 @F2@ FAM
+1 HUSB @I3@
+1 WIFE @I5@
+1 CHIL @I6@
+1 MARR
+2 DATE CAL 1903
+1 DIV
+2 DATE AFT 1920
+0 @N1@ NOTE Mary kept the family Bible.
+1 CONT It is now lost.
+0 TRLR

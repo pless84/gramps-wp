@@ -1,0 +1,15 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 3,
+  "name": "gramps-wp/search",
+  "title": "Gramps search",
+  "category": "widgets",
+  "icon": "search",
+  "description": "A form to search the family tree by name.",
+  "keywords": ["genealogy", "family tree", "gramps"],
+  "textdomain": "gramps-wp",
+  "attributes": {},
+  "supports": { "html": false },
+  "editorScript": "gramps-wp-blocks",
+  "style": "gramps-wp"
+}

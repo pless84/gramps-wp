@@ -1,0 +1,15 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 3,
+  "name": "gramps-wp/surnames",
+  "title": "Gramps surnames",
+  "category": "widgets",
+  "icon": "editor-ul",
+  "description": "All surnames in the family tree, with links.",
+  "keywords": ["genealogy", "family tree", "gramps"],
+  "textdomain": "gramps-wp",
+  "attributes": {},
+  "supports": { "html": false, "align": ["wide", "full"] },
+  "editorScript": "gramps-wp-blocks",
+  "style": "gramps-wp"
+}
