@@ -18,8 +18,12 @@ class Client {
 
 	private const ACCESS_TTL = 10 * MINUTE_IN_SECONDS; // Gramps Web access tokens last 15 minutes.
 
+	/** How often to retry a login that Gramps Web answered with 429 Too Many Requests. */
+	private const TOKEN_RETRIES = 3;
+
 	private string $access_transient;
 	private string $refresh_option;
+	private string $slot;
 
 	/**
 	 * @param string $slot Which stored login this client uses: 'read' or 'edit'.
@@ -33,6 +37,7 @@ class Client {
 		$this->base_url         = untrailingslashit( $base_url );
 		$this->access_transient = 'gramps_wp_access_' . $slot;
 		$this->refresh_option   = 'gramps_wp_refresh_' . $slot;
+		$this->slot             = $slot;
 	}
 
 	public function is_configured(): bool {
@@ -76,29 +81,44 @@ class Client {
 
 		$refresh = Crypto::decrypt( (string) get_option( $this->refresh_option, '' ) );
 		if ( '' !== $refresh ) {
-			$response = $this->send( 'POST', '/api/token/refresh/', null, null, $refresh );
-			if ( 200 === wp_remote_retrieve_response_code( $response ) ) {
+			$response = $this->send_token_request( '/api/token/refresh/', null, $refresh );
+			if ( is_string( $response ) ) {
+				return $response; // Another request got a token while this one waited.
+			}
+			$status = (int) wp_remote_retrieve_response_code( $response );
+			if ( 200 === $status ) {
 				[ $data ] = $this->decode( $response );
 				if ( ! empty( $data['access_token'] ) ) {
 					set_transient( $this->access_transient, $data['access_token'], self::ACCESS_TTL );
 					return $data['access_token'];
 				}
 			}
-			delete_option( $this->refresh_option );
+			if ( 401 === $status || 422 === $status ) {
+				// The refresh token expired or was revoked; log in with the password instead.
+				delete_option( $this->refresh_option );
+			}
 		}
 
-		[ $data ] = $this->decode(
-			$this->send(
-				'POST',
-				'/api/token/',
-				null,
-				array(
-					'username' => $this->username,
-					'password' => $this->password,
-				),
-				null
-			)
+		$response = $this->send_token_request(
+			'/api/token/',
+			array(
+				'username' => $this->username,
+				'password' => $this->password,
+			),
+			null
 		);
+		if ( is_string( $response ) ) {
+			return $response;
+		}
+		// Gramps Web answers a wrong user name or password with 403 (older versions: 401).
+		if ( in_array( wp_remote_retrieve_response_code( $response ), array( 401, 403 ), true ) ) {
+			throw new ApiException(
+				'edit' === $this->slot
+					? __( 'Gramps Web refused the user name or password of the editing account.', 'gramps-wp' )
+					: __( 'Gramps Web refused the user name or password of the reading account.', 'gramps-wp' )
+			);
+		}
+		[ $data ] = $this->decode( $response );
 		if ( empty( $data['access_token'] ) ) {
 			throw new ApiException( __( 'Gramps Web did not return an access token.', 'gramps-wp' ) );
 		}
@@ -107,6 +127,36 @@ class Client {
 			update_option( $this->refresh_option, Crypto::encrypt( $data['refresh_token'] ), false );
 		}
 		return $data['access_token'];
+	}
+
+	/**
+	 * POST to a token endpoint. Gramps Web allows one such request per second from an
+	 * address, so on "429 Too Many Requests" wait and try again (at most 3 times). Before
+	 * each retry, a token that another request stored meanwhile is used instead.
+	 *
+	 * @param array<string,string>|null $body
+	 * @return array<string,mixed>|\WP_Error|string The response, or a token found while waiting.
+	 */
+	private function send_token_request( string $path, ?array $body, ?string $bearer ): array|\WP_Error|string {
+		$response = $this->send( 'POST', $path, null, $body, $bearer );
+		for ( $try = 0; $try < self::TOKEN_RETRIES; $try++ ) {
+			if ( 429 !== wp_remote_retrieve_response_code( $response ) ) {
+				break;
+			}
+			$wait = (float) wp_remote_retrieve_header( $response, 'retry-after' );
+			$this->pause( $wait > 0 ? min( $wait, 3.0 ) : 1.1 );
+			$token = get_transient( $this->access_transient );
+			if ( is_string( $token ) && '' !== $token ) {
+				return $token;
+			}
+			$response = $this->send( 'POST', $path, null, $body, $bearer );
+		}
+		return $response;
+	}
+
+	/** Wait before retrying; a method so tests can skip the wait. */
+	protected function pause( float $seconds ): void {
+		usleep( (int) ( $seconds * 1000000 ) );
 	}
 
 	/**

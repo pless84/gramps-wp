@@ -269,4 +269,83 @@ final class WebApiSourceTest extends TestCase {
 		$this->expectException( \InvalidArgumentException::class );
 		$this->editing_source()->update_person( 'h', array( 'surname' => 'Christiansen Sandholm' ) );
 	}
+
+	private static function too_many(): array {
+		return array(
+			'response' => array( 'code' => 429 ),
+			'body'     => '{"message":"Too Many Requests"}',
+			'headers'  => array(),
+		);
+	}
+
+	/** A reading client that records waits instead of sleeping. */
+	private static function patient_client(): Client {
+		$client = new class( 'http://gramps.test/', 'guest', 'guest' ) extends Client {
+			/** @var float[] */
+			public array $waits = array();
+			protected function pause( float $seconds ): void {
+				$this->waits[] = $seconds;
+			}
+		};
+		return $client;
+	}
+
+	public function test_login_is_retried_after_too_many_requests(): void {
+		$GLOBALS['gwp_test_transients'] = array();
+		$GLOBALS['gwp_test_http']       = array(
+			self::too_many(),
+			self::ok( '{"access_token":"a","refresh_token":"r"}' ),
+			self::ok( self::fixture( 'api-person-I0044.json' ) ),
+		);
+		$client = self::patient_client();
+		$this->assertSame( 'I0044', ( new WebApiSource( $client ) )->get_person( 'I0044' )->gramps_id );
+		$this->assertSame( array( 1.1 ), $client->waits );
+	}
+
+	public function test_refresh_token_is_kept_when_refresh_is_rate_limited(): void {
+		$GLOBALS['gwp_test_transients']                     = array();
+		$GLOBALS['gwp_test_options']['gramps_wp_refresh_read'] = \GrampsWP\Crypto::encrypt( 'refresh-1' );
+		$GLOBALS['gwp_test_http']                           = array(
+			self::too_many(),
+			self::too_many(),
+			self::too_many(),
+			self::too_many(),
+			self::ok( '{"access_token":"a"}' ),
+			self::ok( self::fixture( 'api-person-I0044.json' ) ),
+		);
+		$client = self::patient_client();
+		( new WebApiSource( $client ) )->get_person( 'I0044' );
+		$this->assertCount( 3, $client->waits );
+		$this->assertArrayHasKey( 'gramps_wp_refresh_read', $GLOBALS['gwp_test_options'], 'A rate-limited refresh does not throw the refresh token away.' );
+		$this->assertStringEndsWith( '/api/token/', $GLOBALS['gwp_test_requests'][4]['url'] );
+	}
+
+	public function test_login_gives_up_after_three_retries(): void {
+		$GLOBALS['gwp_test_transients'] = array();
+		$GLOBALS['gwp_test_http']       = array( self::too_many(), self::too_many(), self::too_many(), self::too_many() );
+		try {
+			( new WebApiSource( self::patient_client() ) )->get_person( 'I0044' );
+			$this->fail( 'Expected an exception.' );
+		} catch ( \GrampsWP\Api\ApiException $e ) {
+			$this->assertSame( 429, $e->status );
+			$this->assertCount( 4, $GLOBALS['gwp_test_requests'] );
+		}
+	}
+
+	public function test_refused_login_names_the_account(): void {
+		$GLOBALS['gwp_test_transients'] = array();
+		$GLOBALS['gwp_test_http']       = array(
+			array(
+				'response' => array( 'code' => 403 ),
+				'body'     => '{"error":{"message":"Invalid username or password"}}',
+				'headers'  => array(),
+			),
+		);
+		try {
+			$this->source()->get_person( 'I0044' );
+			$this->fail( 'Expected an exception.' );
+		} catch ( \GrampsWP\Api\ApiException $e ) {
+			$this->assertStringContainsString( 'reading account', $e->admin_message() );
+		}
+	}
 }
